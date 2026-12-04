@@ -132,8 +132,6 @@ class AuditableObserverTest extends AuditingTestCase
 
     public function test_it_does_not_listen_to_the_retrieved_event_when_it_is_not_audited(): void
     {
-        Article::clearBootedModels();
-
         $article = Article::factory()->create();
 
         $dispatcher = Article::getEventDispatcher();
@@ -156,7 +154,6 @@ class AuditableObserverTest extends AuditingTestCase
     public function test_it_listens_to_the_retrieved_event_when_it_is_audited(array $auditEvents): void
     {
         $this->app['config']->set('audit.events', $auditEvents);
-        Article::clearBootedModels();
 
         Article::factory()->create();
 
@@ -180,7 +177,6 @@ class AuditableObserverTest extends AuditingTestCase
     public function test_it_listens_to_the_retrieved_event_when_the_model_audits_it(): void
     {
         $this->app['config']->set('audit.events', ['created', 'updated']);
-        ArticleAuditingRetrieved::clearBootedModels();
 
         Article::factory()->create();
 
