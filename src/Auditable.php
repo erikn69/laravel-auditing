@@ -97,6 +97,12 @@ trait Auditable
      */
     protected static function registerAuditableObserver(): void
     {
+        if (!Config::get('audit.skip_undeclared_events')) {
+            static::observe(AuditableObserver::class);
+
+            return;
+        }
+
         try {
             $model = new static;
             $auditEvents = $model->getAuditEvents();

@@ -130,8 +130,9 @@ class AuditableObserverTest extends AuditingTestCase
         ];
     }
 
-    public function test_it_does_not_listen_to_the_retrieved_event_when_it_is_not_audited(): void
+    public function test_it_does_not_listen_to_undeclared_event_when_undeclared_are_skipped(): void
     {
+        $this->app['config']->set('audit.skip_undeclared_events', true);
         $article = Article::factory()->create();
 
         $dispatcher = Article::getEventDispatcher();
@@ -151,13 +152,19 @@ class AuditableObserverTest extends AuditingTestCase
     }
 
     #[DataProvider('retrievedAuditEventsProvider')]
-    public function test_it_listens_to_the_retrieved_event_when_it_is_audited(array $auditEvents): void
+    public function test_it_listens_to_declared_event_when_undeclared_are_skipped(array $auditEvents, array $undeclaredAuditEvents): void
     {
+        $this->app['config']->set('audit.skip_undeclared_events', true);
         $this->app['config']->set('audit.events', $auditEvents);
 
         Article::factory()->create();
+        $dispatcher = Article::getEventDispatcher();
 
-        $this->assertTrue(Article::getEventDispatcher()->hasListeners(\sprintf('eloquent.retrieved: %s', Article::class)));
+        $this->assertTrue($dispatcher->hasListeners(\sprintf('eloquent.retrieved: %s', Article::class)));
+
+        foreach ($undeclaredAuditEvents as $event) {
+            $this->assertFalse($dispatcher->hasListeners(\sprintf('eloquent.%s: %s', $event, Article::class)), $event);
+        }
 
         Article::first();
 
@@ -167,20 +174,22 @@ class AuditableObserverTest extends AuditingTestCase
     public static function retrievedAuditEventsProvider(): array
     {
         return [
-            'event name' => [['created', 'retrieved']],
-            'event with attribute getter' => [['retrieved' => 'getRetrievedEventAttributes']],
-            'wildcard' => [['*']],
-            'partial wildcard' => [['retr*']],
+            'event name' => [['created', 'retrieved'], ['updated', 'deleted', 'restored']],
+            'event with attribute getter' => [['retrieved' => 'getRetrievedEventAttributes'], ['created', 'updated', 'deleted', 'restored']],
+            'wildcard' => [['*'], []],
+            'partial wildcard' => [['retr*'], ['created', 'updated', 'deleted', 'restored']],
         ];
     }
 
-    public function test_it_listens_to_the_retrieved_event_when_the_model_audits_it(): void
+    public function test_skipped_undeclared_events_doesnt_affect_other_auditables(): void
     {
+        $this->app['config']->set('audit.skip_undeclared_events', true);
         $this->app['config']->set('audit.events', ['created', 'updated']);
 
         Article::factory()->create();
 
         $this->assertFalse(Article::getEventDispatcher()->hasListeners(\sprintf('eloquent.retrieved: %s', Article::class)));
+        $this->assertFalse(Article::getEventDispatcher()->hasListeners(\sprintf('eloquent.deleted: %s', Article::class)));
 
         $this->assertNotNull(ArticleAuditingRetrieved::first());
 
